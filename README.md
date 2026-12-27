@@ -13,7 +13,7 @@ Each client has two forms: `Odin`, and `AsyncOdin` for `asyncio`.
 
 ## Install
 
-You need Python 3.10 or later and the address of an Odin installation, version 0.6.1 for all that is here. The code of Odin itself is not public yet; [odin.iraven.io](https://odin.iraven.io) says what is. The package is not on PyPI yet, so take it from the release:
+You need Python 3.10 or later and the address of an Odin installation, version 0.6.1 for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it; there is no release of the servers to install yet. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on PyPI yet, so take it from the release:
 
 ```sh
 pip install https://github.com/iRavenIO/odin-python/releases/download/0.6.1/iraven_odin-0.6.1-py3-none-any.whl
