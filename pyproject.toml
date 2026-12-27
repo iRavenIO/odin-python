@@ -1,0 +1,51 @@
+[project]
+name = "iraven-odin"
+version = "0.6.1"
+description = "The Python library for Odin, the back end for AI agents: model calls, traces, prompts and each user's own data."
+authors = [{ name = "iRaven", email = "info@iraven.io" }]
+keywords = ["ai-agents", "llm", "llm-gateway", "tracing", "odin"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    # Only what the tests ran against: src/iraven_odin/_net.py builds on the inside of both. See the README.
+    "httpx>=0.29.0,<0.29.1",
+    "httpcore>=1.0.9,<1.0.10",
+]
+
+[project.urls]
+Homepage = "https://odin.iraven.io"
+Repository = "https://github.com/iRavenIO/odin-python"
+Issues = "https://github.com/iRavenIO/odin-python/issues"
+
+[project.optional-dependencies]
+# For odin.auth.verify: the check of a signature.
+verify = ["cryptography>=46"]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "iraven_odin"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src", "scripts", "tests", "examples"]
+
+[dependency-groups]
+dev = [
+    "cryptography>=46",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+]

@@ -1,0 +1,50 @@
+{
+  "name": "file-conflict",
+  "steps": [
+    {
+      "as": "user_a",
+      "do": "space.files.write",
+      "with": {
+        "path": "notes/a.md",
+        "text": "one",
+        "base": 0
+      }
+    },
+    {
+      "as": "user_a_second_client",
+      "do": "space.files.write",
+      "with": {
+        "path": "notes/a.md",
+        "text": "two",
+        "base": 0
+      },
+      "expect_error": "version_conflict"
+    },
+    {
+      "as": "user_a",
+      "do": "server.other_writes_first",
+      "with": {
+        "path": "notes/a.md",
+        "text": "one two"
+      }
+    },
+    {
+      "as": "user_a_second_client",
+      "do": "space.files.update",
+      "with": {
+        "path": "notes/a.md",
+        "append": " two"
+      }
+    },
+    {
+      "as": "user_a",
+      "do": "space.files.read",
+      "with": {
+        "path": "notes/a.md"
+      },
+      "expect": {
+        "text": "one two two"
+      }
+    }
+  ]
+}

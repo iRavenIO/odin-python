@@ -1,0 +1,73 @@
+{
+  "name": "prompt-render",
+  "steps": [
+    {
+      "as": "a",
+      "do": "prompt.render",
+      "with": {
+        "name": "answer",
+        "values": {
+          "who": "you"
+        }
+      },
+      "expect": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello you"
+          }
+        ]
+      }
+    },
+    {
+      "as": "a",
+      "do": "prompt.render",
+      "with": {
+        "name": "answer",
+        "values": {}
+      },
+      "expect_error": "missing_variable"
+    },
+    {
+      "as": "a",
+      "do": "prompt.call",
+      "with": {
+        "name": "answer",
+        "values": {
+          "who": "you"
+        }
+      }
+    },
+    {
+      "as": "a",
+      "do": "server.prompts_named",
+      "expect": {
+        "named": [
+          "answer@3"
+        ],
+        "wrong": []
+      }
+    },
+    {
+      "as": "a",
+      "do": "prompt.two_calls",
+      "with": {
+        "names": [
+          "answer",
+          "farewell"
+        ],
+        "values": {
+          "who": "you"
+        }
+      }
+    },
+    {
+      "as": "a",
+      "do": "server.prompts_named",
+      "expect": {
+        "calls": 4,
+        "wrong": []
+      }
+    }
+  ]
+}

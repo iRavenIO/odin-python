@@ -1,0 +1,42 @@
+{
+  "name": "memory",
+  "steps": [
+    {
+      "as": "a",
+      "do": "space.memory.remember",
+      "with": {
+        "text": "Prefers short answers"
+      },
+      "save": "m"
+    },
+    {
+      "as": "a",
+      "do": "space.memory.recall",
+      "with": {
+        "q": "answers"
+      },
+      "expect": {
+        "texts": [
+          "Prefers short answers"
+        ]
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.memory.forget",
+      "with": {
+        "id": "$m"
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.memory.recall",
+      "with": {
+        "q": "answers"
+      },
+      "expect": {
+        "texts": []
+      }
+    }
+  ]
+}

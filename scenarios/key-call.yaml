@@ -1,0 +1,13 @@
+{
+  "name": "key-call",
+  "steps": [
+    {
+      "as": "a",
+      "do": "space.info",
+      "expect": {
+        "kind": "user",
+        "head": 0
+      }
+    }
+  ]
+}

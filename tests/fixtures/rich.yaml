@@ -1,0 +1,83 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "rich", "version": "0.0.0"},
+  "paths": {
+    "/rich/v1/spaces/{spaceId}/items": {
+      "parameters": [{"name": "spaceId", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "listItems",
+        "summary": "List the items.",
+        "parameters": [
+          {"name": "cursor", "in": "query", "schema": {"type": ["string", "null"]}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "maximum": 200}},
+          {"name": "tag", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}},
+          {"name": "from", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/Kind"}},
+          {"name": "Odin-User", "in": "header", "schema": {"type": "string"}},
+          {"name": "dryRun", "in": "header", "required": true, "schema": {"type": "boolean"}}
+        ],
+        "responses": {
+          "200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemList"}}}},
+          "429": {"description": "slow down", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      },
+      "post": {
+        "operationId": "createItem",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}},
+        "responses": {"201": {"description": "made", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}}}
+      }
+    },
+    "/rich/v1/files/{name}": {
+      "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "readFile",
+        "responses": {"200": {"description": "ok", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}}
+      },
+      "put": {
+        "operationId": "writeFile",
+        "requestBody": {"content": {"application/octet-stream": {}}},
+        "responses": {"204": {"description": "written"}}
+      },
+      "delete": {"operationId": "deleteFile", "responses": {"204": {"description": "gone"}}}
+    },
+    "/rich/v1/ping": {
+      "get": {
+        "operationId": "ping",
+        "responses": {
+          "200": {"description": "ok", "content": {"application/json": {"schema": {}}}},
+          "204": {"description": "nothing"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Kind": {"type": "string", "enum": ["small", "large"]},
+      "Labels": {"type": "object", "additionalProperties": {"type": "string"}},
+      "Item": {
+        "type": "object",
+        "required": ["id", "from", "note"],
+        "properties": {
+          "id": {"type": "string"},
+          "from": {"type": "string"},
+          "note": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/Kind"},
+          "state": {"type": ["string", "null"], "enum": ["on", "off", null]},
+          "labels": {"$ref": "#/components/schemas/Labels"},
+          "size": {"type": "number"},
+          "owner-info": {"type": "object", "properties": {"id": {"type": "string"}}},
+          "children": {"type": "array", "items": {"$ref": "#/components/schemas/Item"}},
+          "extra": {}
+        }
+      },
+      "ItemList": {
+        "type": "object",
+        "required": ["items", "next_cursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Item"}},
+          "next_cursor": {"type": ["string", "null"]}
+        }
+      },
+      "Error": {"type": "object", "properties": {"error": {"type": "object", "additionalProperties": true}}}
+    }
+  }
+}

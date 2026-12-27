@@ -1,0 +1,21 @@
+{
+  "name": "user-sign-in",
+  "steps": [
+    {
+      "as": "signed_in_user",
+      "do": "space.info",
+      "expect": {
+        "kind": "user",
+        "head": 7
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.info",
+      "expect": {
+        "kind": "user",
+        "head": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "table",
+  "steps": [
+    {
+      "as": "a",
+      "do": "space.table.create",
+      "with": {
+        "path": "health.db",
+        "statements": [
+          "create table meds (name text)"
+        ]
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.table.exec",
+      "with": {
+        "path": "health.db",
+        "base": 1,
+        "sql": "insert into meds values (?)",
+        "params": [
+          "iron"
+        ]
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.table.query",
+      "with": {
+        "path": "health.db",
+        "sql": "select name from meds order by name"
+      },
+      "expect": {
+        "rows": [
+          [
+            "iron"
+          ]
+        ]
+      }
+    }
+  ]
+}

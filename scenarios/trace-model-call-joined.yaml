@@ -1,0 +1,16 @@
+{
+  "name": "trace-model-call-joined",
+  "steps": [
+    {
+      "as": "a",
+      "do": "trace.model_call"
+    },
+    {
+      "as": "a",
+      "do": "server.model_call",
+      "expect": {
+        "joined_to": "model"
+      }
+    }
+  ]
+}

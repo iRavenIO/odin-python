@@ -1,0 +1,53 @@
+{
+  "name": "collection",
+  "steps": [
+    {
+      "as": "a",
+      "do": "space.collection.create",
+      "with": {
+        "path": "docs",
+        "dimension": 2
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.collection.upsert",
+      "with": {
+        "path": "docs",
+        "items": [
+          {
+            "id": "x",
+            "vector": [
+              1,
+              0
+            ]
+          },
+          {
+            "id": "y",
+            "vector": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "as": "a",
+      "do": "space.collection.query",
+      "with": {
+        "path": "docs",
+        "vector": [
+          0,
+          1
+        ],
+        "k": 1
+      },
+      "expect": {
+        "ids": [
+          "y"
+        ]
+      }
+    }
+  ]
+}

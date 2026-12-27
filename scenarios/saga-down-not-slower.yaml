@@ -1,0 +1,15 @@
+{
+  "name": "saga-down-not-slower",
+  "steps": [
+    {
+      "as": "a",
+      "do": "trace.loop",
+      "with": {
+        "count": 20
+      },
+      "expect": {
+        "under_ms": 2000
+      }
+    }
+  ]
+}
