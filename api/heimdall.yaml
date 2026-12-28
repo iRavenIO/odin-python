@@ -2073,6 +2073,13 @@
                               "null"
                             ]
                           },
+                          "client": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The key client the key belongs to. It is no client that signs people in."
+                          },
                           "scopes": {
                             "type": "array",
                             "items": {
@@ -2136,7 +2143,7 @@
       },
       "post": {
         "operationId": "createKey",
-        "summary": "Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for.",
+        "summary": "Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for. brokkr.offer needs act_for_user beside it.",
         "security": [
           {
             "bearer": []
@@ -2167,6 +2174,22 @@
                   "expires_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "client": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "maxProperties": 1,
+                    "description": "The key client the key belongs to for life: a new one by name, or one that is there by id. A key that joins one reaches everything that belongs to it in every service, so only an owner or an administrator may give an id. A name that is taken is refused.",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100
+                      }
+                    }
                   }
                 }
               }
@@ -2195,6 +2218,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The key client the key belongs to. It is no client that signs people in."
                     },
                     "scopes": {
                       "type": "array",
@@ -2252,6 +2282,144 @@
         }
       }
     },
+    "/heimdall/v1/key-scopes": {
+      "get": {
+        "operationId": "listKeyScopes",
+        "summary": "Every scope a key of the installation may hold, by name, with the roles that may give it. A signed-in member with heimdall.keys.read.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The scopes. A key with a strong one decides over access by group and attribute in every product, like an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scopes"
+                  ],
+                  "properties": {
+                    "scopes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeyScope"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/heimdall/v1/key-clients": {
+      "get": {
+        "operationId": "listKeyClients",
+        "summary": "What installation keys belong to, by name, each with the number of its keys that work. These are no clients that sign people in. A signed-in member with heimdall.keys.read.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The key clients.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key_clients"
+                  ],
+                  "properties": {
+                    "key_clients": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeyClient"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/heimdall/v1/key-clients/{id}": {
+      "delete": {
+        "operationId": "removeKeyClient",
+        "summary": "Remove a key client that has no key that works. Its id is never used again. An owner or an administrator.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It is removed, now or before."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/heimdall/v1/keys/{id}": {
       "get": {
         "operationId": "getKey",
@@ -2293,6 +2461,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The key client the key belongs to. It is no client that signs people in."
                     },
                     "scopes": {
                       "type": "array",
@@ -2706,6 +2881,72 @@
         }
       }
     },
+    "/heimdall/v1/signin/new-password": {
+      "post": {
+        "operationId": "chooseNewPassword",
+        "summary": "Choose a password in place of one that somebody else set, and go on with the sign-in.",
+        "description": "A refused password is 400 with the details field, min, max and reason: password_rules, or same_password for the one that was given.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "transaction",
+                  "password"
+                ],
+                "properties": {
+                  "transaction": {
+                    "type": "string"
+                  },
+                  "transaction_secret": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/heimdall/v1/me/passkeys": {
       "get": {
         "operationId": "listPasskeys",
@@ -2918,6 +3159,109 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/heimdall/v1/me/proof": {
+      "get": {
+        "operationId": "showProof",
+        "summary": "When the person last proved who they are, and what they can prove it with again.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Null when it is not known. password and code are for the call below. passkey and email_code are for a new sign-in with prompt=login. link_by_mail is POST /heimdall/v1/password/forgot, which sets a password to prove with. link_by_command is the same link, made by whoever runs the installation. With a time-based code only code and passkey are named. The act that was refused is sent again with a new Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "proven_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "ways": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "password",
+                          "code",
+                          "passkey",
+                          "email_code",
+                          "link_by_mail",
+                          "link_by_command"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "prove",
+        "summary": "The signed-in person proves again who they are, with one of the two; with the code or a recovery code where the account has one. It begins no session.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done. It stands for 10 minutes."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -4473,6 +4817,13 @@
                               "null"
                             ]
                           },
+                          "client": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The key client the key belongs to. It is no client that signs people in."
+                          },
                           "scopes": {
                             "type": "array",
                             "items": {
@@ -4560,7 +4911,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "of huginn.call, muninn.user and saga.ingest; huginn.call when left out. saga.ingest sends records of calls and reads nothing; no application may have it"
+                    "description": "of huginn.call, muninn.user, forseti.effective, brokkr.index, brokkr.offer, saga.ingest and vor.send; huginn.call when left out. brokkr.offer offers a version at Brokkr and is refused with 403 to a user who may not publish there; no application may have it. forseti.effective reads the policy that holds for the user, brokkr.index the skills that are shared with them. saga.ingest sends records of calls, vor.send the records of a device, and neither reads content; no application may have these two. Also the scopes that the deployment declares for such keys"
                   },
                   "expires_at": {
                     "type": "string"
@@ -4592,6 +4943,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The key client the key belongs to. It is no client that signs people in."
                     },
                     "scopes": {
                       "type": "array",
@@ -4874,7 +5232,7 @@
       },
       "post": {
         "operationId": "addUser",
-        "summary": "Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write.",
+        "summary": "Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.",
         "security": [
           {
             "bearer": []
@@ -5002,7 +5360,7 @@
       },
       "patch": {
         "operationId": "changeUser",
-        "summary": "Change a user over a version. Suspending ends every sign-in and stops the keys.",
+        "summary": "Change a user over a version. Suspending ends every sign-in and stops the keys. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.",
         "security": [
           {
             "bearer": []
@@ -5905,18 +6263,10 @@
                   "scopes": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "enum": [
-                        "openid",
-                        "email",
-                        "profile",
-                        "offline_access",
-                        "huginn.call",
-                        "muninn.user"
-                      ]
+                      "type": "string"
                     },
                     "minItems": 1,
-                    "description": "What the application may ask for. Holds openid."
+                    "description": "What the application may ask for: openid, email, profile, offline_access, huginn.call, muninn.user, forseti.effective, brokkr.index, and the scopes that the deployment declares for applications. Holds openid."
                   }
                 }
               }
@@ -6030,18 +6380,10 @@
                   "scopes": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "enum": [
-                        "openid",
-                        "email",
-                        "profile",
-                        "offline_access",
-                        "huginn.call",
-                        "muninn.user"
-                      ]
+                      "type": "string"
                     },
                     "minItems": 1,
-                    "description": "What the application may ask for. Holds openid."
+                    "description": "What the application may ask for: openid, email, profile, offline_access, huginn.call, muninn.user, forseti.effective, brokkr.index, and the scopes that the deployment declares for applications. Holds openid."
                   }
                 }
               }
@@ -6324,6 +6666,7 @@
       },
       "Transaction": {
         "type": "object",
+        "description": "After a lost answer do not send the step again. Read the transaction, a browser with GET /heimdall/v1/signin/transaction/{id} and a program with POST /heimdall/v1/signin/transaction and its secret, and go on from the state it names. When that answers transaction_expired, as it does after signin/finish, begin a new sign-in.",
         "required": [
           "transaction",
           "mode",
@@ -6340,6 +6683,13 @@
               "type": "string"
             },
             "description": "What the application asks; empty in mode direct."
+          },
+          "scope_texts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What a scope allows, in one English sentence of plain text that a page escapes, by scope. Only for scopes that the deployment declares."
           },
           "transaction": {
             "type": "string"
@@ -6360,10 +6710,12 @@
             "enum": [
               "first_factor",
               "second_factor",
+              "new_password",
               "verify_email",
               "consent",
               "ready"
-            ]
+            ],
+            "description": "new_password: the password that passed was set by somebody else. signin/new-password takes the person's own."
           },
           "ways": {
             "type": "object",
@@ -6580,6 +6932,7 @@
             "additionalProperties": false,
             "required": [
               "password",
+              "password_given",
               "passkeys",
               "providers",
               "totp"
@@ -6587,6 +6940,10 @@
             "properties": {
               "password": {
                 "type": "boolean"
+              },
+              "password_given": {
+                "type": "boolean",
+                "description": "Somebody else set the password, and it still waits for its first use."
               },
               "passkeys": {
                 "type": "integer"
@@ -6707,6 +7064,66 @@
           }
         }
       },
+      "KeyScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "roles",
+          "strong",
+          "source"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "strong": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "code",
+              "file"
+            ],
+            "description": "file: declared by the deployment"
+          }
+        }
+      },
+      "KeyClient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "created_by",
+          "created_at",
+          "live_keys"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "live_keys": {
+            "type": "integer"
+          }
+        }
+      },
       "Key": {
         "type": "object",
         "additionalProperties": false,
@@ -6715,6 +7132,7 @@
           "name",
           "hint",
           "owner_user",
+          "client",
           "scopes",
           "expires_at",
           "created_by",
@@ -6737,6 +7155,13 @@
               "string",
               "null"
             ]
+          },
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The key client the key belongs to. It is no client that signs people in."
           },
           "scopes": {
             "type": "array",

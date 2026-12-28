@@ -436,7 +436,7 @@ SqlExec = _t.TypedDict('SqlExec', {
 SqlChanged = _t.TypedDict('SqlChanged', {
     'version': 'int',
     'commit': 'int',
-    'changed': 'int',
+    'changed': 'int | None',
 })
 
 
@@ -812,7 +812,7 @@ CreateSpaceCollectionItemAnswer = _t.TypedDict('CreateSpaceCollectionItemAnswer'
 
 DeleteSpaceCollectionItemsAnswer = _t.TypedDict('DeleteSpaceCollectionItemsAnswer', {
     'commit': 'int',
-    'deleted': 'int',
+    'deleted': 'int | None',
 })
 
 
@@ -1825,7 +1825,7 @@ async def listSharedSpaces_async(http: _http.AsyncHttp) -> SharedSpaceList:
 
 
 def createSharedSpace(http: _http.Http, *, body: SharedSpaceRequest) -> SharedSpace:
-    'Make a shared space.\n\nFor a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. After another error the same request a little later finishes what was begun.'
+    'Make a shared space.\n\nFor a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. While another request makes a space of that name it is 503 store_unavailable with reason busy. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. At most 1,000 that are not removed: one more is 400 invalid_request with reason too_many and max. After another error the same request a little later finishes what was begun.'
     _body = _http.Hidden(body)
     del body
     _result: SharedSpace = http.request('POST', '/muninn/v1/admin/shared', answer='json', json=_body)
@@ -1833,7 +1833,7 @@ def createSharedSpace(http: _http.Http, *, body: SharedSpaceRequest) -> SharedSp
 
 
 async def createSharedSpace_async(http: _http.AsyncHttp, *, body: SharedSpaceRequest) -> SharedSpace:
-    'Make a shared space.\n\nFor a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. After another error the same request a little later finishes what was begun.'
+    'Make a shared space.\n\nFor a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. While another request makes a space of that name it is 503 store_unavailable with reason busy. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. At most 1,000 that are not removed: one more is 400 invalid_request with reason too_many and max. After another error the same request a little later finishes what was begun.'
     _body = _http.Hidden(body)
     del body
     _result: SharedSpace = await http.request('POST', '/muninn/v1/admin/shared', answer='json', json=_body)
@@ -1962,19 +1962,25 @@ async def listTemplateVersions_async(http: _http.AsyncHttp, *, id: str) -> ListT
     return _result
 
 
-def createTemplateVersion(http: _http.Http, *, id: str, body: CreateTemplateVersionBody) -> CreateTemplateVersionAnswer:
+def createTemplateVersion(http: _http.Http, *, id: str, body: CreateTemplateVersionBody, idempotency_key: str | None = None) -> CreateTemplateVersionAnswer:
     'A new draft. A template has one at a time.\n\nFor a member, or a key, with muninn.config.write. A step is folder, note, table, collection, sql (path, statements, unless) or move (from, to). No step drops or deletes; a refused one is 400 invalid_request with step and reason.'
+    _headers: dict[str, str] = _http.Masked()
+    if idempotency_key is not None:
+        _headers['Idempotency-Key'] = _text(idempotency_key)
     _body = _http.Hidden(body)
-    del body
-    _result: CreateTemplateVersionAnswer = http.request('POST', '/muninn/v1/admin/templates/' + _segment(id) + '/versions', answer='json', json=_body)
+    del idempotency_key, body
+    _result: CreateTemplateVersionAnswer = http.request('POST', '/muninn/v1/admin/templates/' + _segment(id) + '/versions', answer='json', json=_body, idempotent=True, headers=_headers)
     return _result
 
 
-async def createTemplateVersion_async(http: _http.AsyncHttp, *, id: str, body: CreateTemplateVersionBody) -> CreateTemplateVersionAnswer:
+async def createTemplateVersion_async(http: _http.AsyncHttp, *, id: str, body: CreateTemplateVersionBody, idempotency_key: str | None = None) -> CreateTemplateVersionAnswer:
     'A new draft. A template has one at a time.\n\nFor a member, or a key, with muninn.config.write. A step is folder, note, table, collection, sql (path, statements, unless) or move (from, to). No step drops or deletes; a refused one is 400 invalid_request with step and reason.'
+    _headers: dict[str, str] = _http.Masked()
+    if idempotency_key is not None:
+        _headers['Idempotency-Key'] = _text(idempotency_key)
     _body = _http.Hidden(body)
-    del body
-    _result: CreateTemplateVersionAnswer = await http.request('POST', '/muninn/v1/admin/templates/' + _segment(id) + '/versions', answer='json', json=_body)
+    del idempotency_key, body
+    _result: CreateTemplateVersionAnswer = await http.request('POST', '/muninn/v1/admin/templates/' + _segment(id) + '/versions', answer='json', json=_body, idempotent=True, headers=_headers)
     return _result
 
 

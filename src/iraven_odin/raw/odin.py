@@ -14,6 +14,17 @@ elif _t.TYPE_CHECKING:
     from typing_extensions import NotRequired as _NotRequired
 
 
+Products = _t.TypedDict('Products', {
+    'forseti': 'Product',
+    'brokkr': 'Product',
+})
+
+
+Product = _t.TypedDict('Product', {
+    'enabled': 'bool',
+})
+
+
 Event = _t.TypedDict('Event', {
     'id': 'str',
     'at': 'str',
@@ -127,7 +138,7 @@ InstallationUpgrade = _t.TypedDict('InstallationUpgrade', {
 Installation = _t.TypedDict('Installation', {
     'state': "_t.Literal['fresh', 'setup', 'installed']",
     'version': 'str',
-    'products': "list[_t.Literal['heimdall', 'odin', 'huginn', 'saga', 'muninn', 'yggdrasil', 'draupnir']]",
+    'products': "list[_t.Literal['heimdall', 'odin', 'huginn', 'saga', 'muninn', 'vor', 'yggdrasil', 'draupnir']]",
     'steps': '_NotRequired[dict[str, Step]]',
     'required_missing': '_NotRequired[list[str]]',
     'upgrade': '_NotRequired[InstallationUpgrade]',
@@ -397,6 +408,18 @@ async def getPortal_async(http: _http.AsyncHttp) -> dict[str, _t.Any]:
     return _result
 
 
+def getProducts(http: _http.Http) -> Products:
+    'Which optional products are on. Public, cacheable for 5 minutes. Only a false that was read means off; an answer that cannot be read means unknown, and a client that enforces policy must then close.'
+    _result: Products = http.request('GET', '/odin/v1/products', answer='json')
+    return _result
+
+
+async def getProducts_async(http: _http.AsyncHttp) -> Products:
+    'Which optional products are on. Public, cacheable for 5 minutes. Only a false that was read means off; an answer that cannot be read means unknown, and a client that enforces policy must then close.'
+    _result: Products = await http.request('GET', '/odin/v1/products', answer='json')
+    return _result
+
+
 def listSettings(http: _http.Http, *, product: str | None = None) -> SettingList:
     'Every setting of a product, or of every product. Needs odin.settings.read.'
     _query: dict[str, _t.Any] = _http.Masked()
@@ -430,7 +453,7 @@ async def getSetting_async(http: _http.AsyncHttp, *, name: str) -> Setting:
 
 
 def putSetting(http: _http.Http, *, name: str, body: SettingWrite) -> Setting:
-    'Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it.'
+    'Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it. Unless the setting changes only looks or words, this needs a proof of the person less than 10 minutes old: else forbidden with the reason sign_in_again, the route of Heimdall that takes a proof in proof_at and help in words, or with the reason heimdall_too_old when the token cannot say it.'
     _body = _http.Hidden(body)
     del body
     _result: Setting = http.request('PUT', '/odin/v1/settings/' + _segment(name), answer='json', json=_body)
@@ -438,7 +461,7 @@ def putSetting(http: _http.Http, *, name: str, body: SettingWrite) -> Setting:
 
 
 async def putSetting_async(http: _http.AsyncHttp, *, name: str, body: SettingWrite) -> Setting:
-    'Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it.'
+    'Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it. Unless the setting changes only looks or words, this needs a proof of the person less than 10 minutes old: else forbidden with the reason sign_in_again, the route of Heimdall that takes a proof in proof_at and help in words, or with the reason heimdall_too_old when the token cannot say it.'
     _body = _http.Hidden(body)
     del body
     _result: Setting = await http.request('PUT', '/odin/v1/settings/' + _segment(name), answer='json', json=_body)
@@ -446,7 +469,7 @@ async def putSetting_async(http: _http.AsyncHttp, *, name: str, body: SettingWri
 
 
 def deleteSetting(http: _http.Http, *, name: str, if_version: int) -> Setting:
-    'Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden.'
+    'Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden. A recent proof is asked for as by PUT.'
     _query: dict[str, _t.Any] = _http.Masked()
     _query['if_version'] = if_version
     del if_version
@@ -455,7 +478,7 @@ def deleteSetting(http: _http.Http, *, name: str, if_version: int) -> Setting:
 
 
 async def deleteSetting_async(http: _http.AsyncHttp, *, name: str, if_version: int) -> Setting:
-    'Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden.'
+    'Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden. A recent proof is asked for as by PUT.'
     _query: dict[str, _t.Any] = _http.Masked()
     _query['if_version'] = if_version
     del if_version
@@ -492,7 +515,7 @@ async def testResource_async(http: _http.AsyncHttp, *, name: str, body: Resource
 
 
 def putResource(http: _http.Http, *, name: str, body: ResourceFields) -> Resource:
-    'Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write.'
+    'Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write. Needs a recent proof, as PUT of a setting does.'
     _body = _http.Hidden(body)
     del body
     _result: Resource = http.request('PUT', '/odin/v1/resources/' + _segment(name), answer='json', json=_body)
@@ -500,7 +523,7 @@ def putResource(http: _http.Http, *, name: str, body: ResourceFields) -> Resourc
 
 
 async def putResource_async(http: _http.AsyncHttp, *, name: str, body: ResourceFields) -> Resource:
-    'Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write.'
+    'Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write. Needs a recent proof, as PUT of a setting does.'
     _body = _http.Hidden(body)
     del body
     _result: Resource = await http.request('PUT', '/odin/v1/resources/' + _segment(name), answer='json', json=_body)
@@ -702,7 +725,7 @@ async def listWebhooks_async(http: _http.AsyncHttp) -> ListWebhooksAnswer:
 
 
 def createWebhook(http: _http.Http, *, body: WebhookNew) -> Webhook:
-    'Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write.'
+    'Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write and a recent proof, as PUT of a setting does.'
     _body = _http.Hidden(body)
     del body
     _result: Webhook = http.request('POST', '/odin/v1/webhooks', answer='json', json=_body)
@@ -710,7 +733,7 @@ def createWebhook(http: _http.Http, *, body: WebhookNew) -> Webhook:
 
 
 async def createWebhook_async(http: _http.AsyncHttp, *, body: WebhookNew) -> Webhook:
-    'Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write.'
+    'Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write and a recent proof, as PUT of a setting does.'
     _body = _http.Hidden(body)
     del body
     _result: Webhook = await http.request('POST', '/odin/v1/webhooks', answer='json', json=_body)
@@ -718,17 +741,17 @@ async def createWebhook_async(http: _http.AsyncHttp, *, body: WebhookNew) -> Web
 
 
 def deleteWebhook(http: _http.Http, *, id: str) -> None:
-    'Removes an endpoint. Needs odin.webhooks.write.'
+    'Removes an endpoint and the list of its deliveries. Needs odin.webhooks.write and a recent proof.'
     http.request('DELETE', '/odin/v1/webhooks/' + _segment(id), answer='none')
 
 
 async def deleteWebhook_async(http: _http.AsyncHttp, *, id: str) -> None:
-    'Removes an endpoint. Needs odin.webhooks.write.'
+    'Removes an endpoint and the list of its deliveries. Needs odin.webhooks.write and a recent proof.'
     await http.request('DELETE', '/odin/v1/webhooks/' + _segment(id), answer='none')
 
 
 def changeWebhook(http: _http.Http, *, id: str, body: WebhookChange) -> Webhook:
-    'Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write.'
+    'Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write, and a recent proof unless it only switches off or changes nothing.'
     _body = _http.Hidden(body)
     del body
     _result: Webhook = http.request('PATCH', '/odin/v1/webhooks/' + _segment(id), answer='json', json=_body)
@@ -736,7 +759,7 @@ def changeWebhook(http: _http.Http, *, id: str, body: WebhookChange) -> Webhook:
 
 
 async def changeWebhook_async(http: _http.AsyncHttp, *, id: str, body: WebhookChange) -> Webhook:
-    'Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write.'
+    'Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write, and a recent proof unless it only switches off or changes nothing.'
     _body = _http.Hidden(body)
     del body
     _result: Webhook = await http.request('PATCH', '/odin/v1/webhooks/' + _segment(id), answer='json', json=_body)
@@ -744,13 +767,13 @@ async def changeWebhook_async(http: _http.AsyncHttp, *, id: str, body: WebhookCh
 
 
 def newWebhookSecret(http: _http.Http, *, id: str) -> NewWebhookSecretAnswer:
-    'Replaces the secret. The old one stops at once. Needs odin.webhooks.write.'
+    'Replaces the secret. The old one stops at once. Needs odin.webhooks.write and a recent proof.'
     _result: NewWebhookSecretAnswer = http.request('POST', '/odin/v1/webhooks/' + _segment(id) + '/secret', answer='json')
     return _result
 
 
 async def newWebhookSecret_async(http: _http.AsyncHttp, *, id: str) -> NewWebhookSecretAnswer:
-    'Replaces the secret. The old one stops at once. Needs odin.webhooks.write.'
+    'Replaces the secret. The old one stops at once. Needs odin.webhooks.write and a recent proof.'
     _result: NewWebhookSecretAnswer = await http.request('POST', '/odin/v1/webhooks/' + _segment(id) + '/secret', answer='json')
     return _result
 

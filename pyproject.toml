@@ -1,6 +1,6 @@
 [project]
 name = "iraven-odin"
-version = "0.6.1"
+version = "0.7.0"
 description = "The Python library for Odin, the back end for AI agents: model calls, traces, prompts and each user's own data."
 authors = [{ name = "iRaven", email = "info@iraven.io" }]
 keywords = ["ai-agents", "llm", "llm-gateway", "tracing", "odin"]

@@ -179,9 +179,9 @@ TriedCallCandidatesItem = _t.TypedDict('TriedCallCandidatesItem', {
 
 
 TriedCallCeilingsItem = _t.TypedDict('TriedCallCeilingsItem', {
-    'subject_kind': "_t.Literal['installation', 'group', 'user', 'key', 'provider']",
+    'subject_kind': "_t.Literal['installation', 'group', 'user', 'key', 'provider', 'run']",
     'subject_id': 'str',
-    'window': "_t.Literal['day', 'week', 'month']",
+    'window': "_t.Literal['day', 'week', 'month', 'run']",
     'limit_credits': 'int',
     'settled': 'int',
     'held': 'int',
@@ -621,6 +621,8 @@ ModelEntry = _t.TypedDict('ModelEntry', {
     'object': 'str',
     'created': 'int',
     'owned_by': 'str',
+    'doors': 'list[str]',
+    'models': 'int',
 })
 
 
@@ -2250,19 +2252,25 @@ async def listJobs_async(http: _http.AsyncHttp) -> Jobs:
     return _result
 
 
-def createJob(http: _http.Http, *, body: NewJob) -> Job:
-    'Start a job\n\nNeeds huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).'
+def createJob(http: _http.Http, *, body: NewJob, idempotency_key: str | None = None) -> Job:
+    'Start a job\n\nWith the header Idempotency-Key the same request from the same caller gives the job of the first, in the state it has now, also when it failed: nothing is held and no provider is asked. Another request under the key is 409 idempotency_conflict. The key holds as long as the job is kept; a request that was refused before a provider took it leaves no job and frees its key, also for a repeat that was answered with that job while it ran. Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).'
+    _headers: dict[str, str] = _http.Masked()
+    if idempotency_key is not None:
+        _headers['Idempotency-Key'] = _text(idempotency_key)
     _body = _http.Hidden(body)
-    del body
-    _result: Job = http.request('POST', '/huginn/v1/jobs', answer='json', json=_body)
+    del idempotency_key, body
+    _result: Job = http.request('POST', '/huginn/v1/jobs', answer='json', json=_body, idempotent=True, headers=_headers)
     return _result
 
 
-async def createJob_async(http: _http.AsyncHttp, *, body: NewJob) -> Job:
-    'Start a job\n\nNeeds huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).'
+async def createJob_async(http: _http.AsyncHttp, *, body: NewJob, idempotency_key: str | None = None) -> Job:
+    'Start a job\n\nWith the header Idempotency-Key the same request from the same caller gives the job of the first, in the state it has now, also when it failed: nothing is held and no provider is asked. Another request under the key is 409 idempotency_conflict. The key holds as long as the job is kept; a request that was refused before a provider took it leaves no job and frees its key, also for a repeat that was answered with that job while it ran. Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).'
+    _headers: dict[str, str] = _http.Masked()
+    if idempotency_key is not None:
+        _headers['Idempotency-Key'] = _text(idempotency_key)
     _body = _http.Hidden(body)
-    del body
-    _result: Job = await http.request('POST', '/huginn/v1/jobs', answer='json', json=_body)
+    del idempotency_key, body
+    _result: Job = await http.request('POST', '/huginn/v1/jobs', answer='json', json=_body, idempotent=True, headers=_headers)
     return _result
 
 
@@ -2410,7 +2418,7 @@ async def getCeilingsState_async(http: _http.AsyncHttp, *, subject_kind: str | N
     return _result
 
 
-def createChatCompletion(http: _http.Http, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+def createChatCompletion(http: _http.Http, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Chat completions (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2438,13 +2446,15 @@ def createChatCompletion(http: _http.Http, *, body: CreateChatCompletionBody, x_
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = http.request('POST', '/huginn/v1/chat/completions', answer='json', json=_body, headers=_headers)
     return _result
 
 
-async def createChatCompletion_async(http: _http.AsyncHttp, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+async def createChatCompletion_async(http: _http.AsyncHttp, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Chat completions (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2472,13 +2482,15 @@ async def createChatCompletion_async(http: _http.AsyncHttp, *, body: CreateChatC
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = await http.request('POST', '/huginn/v1/chat/completions', answer='json', json=_body, headers=_headers)
     return _result
 
 
-def createChatCompletion_stream(http: _http.Http, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.EventStream:
+def createChatCompletion_stream(http: _http.Http, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.EventStream:
     'Chat completions (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2506,13 +2518,15 @@ def createChatCompletion_stream(http: _http.Http, *, body: CreateChatCompletionB
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.EventStream = http.request('POST', '/huginn/v1/chat/completions', answer='events', json=_body, headers=_headers)
     return _result
 
 
-async def createChatCompletion_stream_async(http: _http.AsyncHttp, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.AsyncEventStream:
+async def createChatCompletion_stream_async(http: _http.AsyncHttp, *, body: CreateChatCompletionBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.AsyncEventStream:
     'Chat completions (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2540,13 +2554,15 @@ async def createChatCompletion_stream_async(http: _http.AsyncHttp, *, body: Crea
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.AsyncEventStream = await http.request('POST', '/huginn/v1/chat/completions', answer='events', json=_body, headers=_headers)
     return _result
 
 
-def createResponse(http: _http.Http, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+def createResponse(http: _http.Http, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Responses (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2574,13 +2590,15 @@ def createResponse(http: _http.Http, *, body: CreateResponseBody, x_api_key: str
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = http.request('POST', '/huginn/v1/responses', answer='json', json=_body, headers=_headers)
     return _result
 
 
-async def createResponse_async(http: _http.AsyncHttp, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+async def createResponse_async(http: _http.AsyncHttp, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Responses (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2608,13 +2626,15 @@ async def createResponse_async(http: _http.AsyncHttp, *, body: CreateResponseBod
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = await http.request('POST', '/huginn/v1/responses', answer='json', json=_body, headers=_headers)
     return _result
 
 
-def createResponse_stream(http: _http.Http, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.EventStream:
+def createResponse_stream(http: _http.Http, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.EventStream:
     'Responses (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2642,13 +2662,15 @@ def createResponse_stream(http: _http.Http, *, body: CreateResponseBody, x_api_k
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.EventStream = http.request('POST', '/huginn/v1/responses', answer='events', json=_body, headers=_headers)
     return _result
 
 
-async def createResponse_stream_async(http: _http.AsyncHttp, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.AsyncEventStream:
+async def createResponse_stream_async(http: _http.AsyncHttp, *, body: CreateResponseBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.AsyncEventStream:
     'Responses (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2676,13 +2698,15 @@ async def createResponse_stream_async(http: _http.AsyncHttp, *, body: CreateResp
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.AsyncEventStream = await http.request('POST', '/huginn/v1/responses', answer='events', json=_body, headers=_headers)
     return _result
 
 
-def createMessage(http: _http.Http, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+def createMessage(http: _http.Http, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Messages (Anthropic form); an error has the shape of that form'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2710,13 +2734,15 @@ def createMessage(http: _http.Http, *, body: CreateMessageBody, x_api_key: str |
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = http.request('POST', '/huginn/v1/messages', answer='json', json=_body, headers=_headers)
     return _result
 
 
-async def createMessage_async(http: _http.AsyncHttp, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+async def createMessage_async(http: _http.AsyncHttp, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Messages (Anthropic form); an error has the shape of that form'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2744,13 +2770,15 @@ async def createMessage_async(http: _http.AsyncHttp, *, body: CreateMessageBody,
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = await http.request('POST', '/huginn/v1/messages', answer='json', json=_body, headers=_headers)
     return _result
 
 
-def createMessage_stream(http: _http.Http, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.EventStream:
+def createMessage_stream(http: _http.Http, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.EventStream:
     'Messages (Anthropic form); an error has the shape of that form'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2778,13 +2806,15 @@ def createMessage_stream(http: _http.Http, *, body: CreateMessageBody, x_api_key
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.EventStream = http.request('POST', '/huginn/v1/messages', answer='events', json=_body, headers=_headers)
     return _result
 
 
-async def createMessage_stream_async(http: _http.AsyncHttp, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.AsyncEventStream:
+async def createMessage_stream_async(http: _http.AsyncHttp, *, body: CreateMessageBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.AsyncEventStream:
     'Messages (Anthropic form); an error has the shape of that form'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2812,13 +2842,15 @@ async def createMessage_stream_async(http: _http.AsyncHttp, *, body: CreateMessa
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.AsyncEventStream = await http.request('POST', '/huginn/v1/messages', answer='events', json=_body, headers=_headers)
     return _result
 
 
-def createEmbedding(http: _http.Http, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+def createEmbedding(http: _http.Http, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Embeddings (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2846,13 +2878,15 @@ def createEmbedding(http: _http.Http, *, body: CreateEmbeddingBody, x_api_key: s
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = http.request('POST', '/huginn/v1/embeddings', answer='json', json=_body, headers=_headers)
     return _result
 
 
-async def createEmbedding_async(http: _http.AsyncHttp, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+async def createEmbedding_async(http: _http.AsyncHttp, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     'Embeddings (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2880,13 +2914,15 @@ async def createEmbedding_async(http: _http.AsyncHttp, *, body: CreateEmbeddingB
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = await http.request('POST', '/huginn/v1/embeddings', answer='json', json=_body, headers=_headers)
     return _result
 
 
-def createEmbedding_stream(http: _http.Http, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.EventStream:
+def createEmbedding_stream(http: _http.Http, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.EventStream:
     'Embeddings (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2914,13 +2950,15 @@ def createEmbedding_stream(http: _http.Http, *, body: CreateEmbeddingBody, x_api
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.EventStream = http.request('POST', '/huginn/v1/embeddings', answer='events', json=_body, headers=_headers)
     return _result
 
 
-async def createEmbedding_stream_async(http: _http.AsyncHttp, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.AsyncEventStream:
+async def createEmbedding_stream_async(http: _http.AsyncHttp, *, body: CreateEmbeddingBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.AsyncEventStream:
     'Embeddings (OpenAI form)'
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2948,13 +2986,15 @@ async def createEmbedding_stream_async(http: _http.AsyncHttp, *, body: CreateEmb
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.AsyncEventStream = await http.request('POST', '/huginn/v1/embeddings', answer='events', json=_body, headers=_headers)
     return _result
 
 
-def callProvider(http: _http.Http, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+def callProvider(http: _http.Http, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     "A provider's own route"
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -2982,13 +3022,15 @@ def callProvider(http: _http.Http, *, driver: str, path: str, body: CallProvider
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = http.request('POST', '/huginn/p/' + _segment(driver) + '/' + _segment(path), answer='json', json=_body, headers=_headers)
     return _result
 
 
-async def callProvider_async(http: _http.AsyncHttp, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> dict[str, _t.Any]:
+async def callProvider_async(http: _http.AsyncHttp, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> dict[str, _t.Any]:
     "A provider's own route"
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -3016,13 +3058,15 @@ async def callProvider_async(http: _http.AsyncHttp, *, driver: str, path: str, b
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: dict[str, _t.Any] = await http.request('POST', '/huginn/p/' + _segment(driver) + '/' + _segment(path), answer='json', json=_body, headers=_headers)
     return _result
 
 
-def callProvider_stream(http: _http.Http, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.EventStream:
+def callProvider_stream(http: _http.Http, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.EventStream:
     "A provider's own route"
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -3050,13 +3094,15 @@ def callProvider_stream(http: _http.Http, *, driver: str, path: str, body: CallP
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.EventStream = http.request('POST', '/huginn/p/' + _segment(driver) + '/' + _segment(path), answer='events', json=_body, headers=_headers)
     return _result
 
 
-async def callProvider_stream_async(http: _http.AsyncHttp, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None) -> _http.AsyncEventStream:
+async def callProvider_stream_async(http: _http.AsyncHttp, *, driver: str, path: str, body: CallProviderBody, x_api_key: str | None = None, odin_user: str | None = None, odin_policy: str | None = None, odin_model: str | None = None, odin_provider: str | None = None, odin_no_fallback: str | None = None, odin_cache: str | None = None, odin_trace: _t.Literal['facts', 'off'] | None = None, odin_trace_id: str | None = None, odin_parent_id: str | None = None, odin_session_id: str | None = None, odin_prompt: str | None = None, odin_tag: _t.Mapping[str, str] | None = None, odin_run_ceiling: int | None = None) -> _http.AsyncEventStream:
     "A provider's own route"
     _headers: dict[str, str] = _http.Masked()
     if x_api_key is not None:
@@ -3084,8 +3130,10 @@ async def callProvider_stream_async(http: _http.AsyncHttp, *, driver: str, path:
     if odin_prompt is not None:
         _headers['Odin-Prompt'] = _text(odin_prompt)
     _headers.update(('Odin-Tag-' + _n, _v) for _n, _v in (odin_tag or {}).items())
+    if odin_run_ceiling is not None:
+        _headers['Odin-Run-Ceiling'] = _text(odin_run_ceiling)
     _body = _http.Hidden(body)
-    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, body
+    del x_api_key, odin_user, odin_policy, odin_model, odin_provider, odin_no_fallback, odin_cache, odin_trace, odin_trace_id, odin_parent_id, odin_session_id, odin_prompt, odin_tag, odin_run_ceiling, body
     _result: _http.AsyncEventStream = await http.request('POST', '/huginn/p/' + _segment(driver) + '/' + _segment(path), answer='events', json=_body, headers=_headers)
     return _result
 

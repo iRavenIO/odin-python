@@ -852,6 +852,42 @@ Dataset = _t.TypedDict('Dataset', {
     'version': 'int',
     'items': 'int',
     'edit_version': 'int',
+    'held_out': '_NotRequired[Parts]',
+    'sizes': '_NotRequired[DatasetSizes]',
+})
+
+
+Parts = _t.TypedDict('Parts', {
+    'of': 'int',
+    'take': 'list[int]',
+})
+
+
+PartSize = _t.TypedDict('PartSize', {
+    'items': 'int',
+    'groups': 'int',
+    'shows': 'Shows',
+})
+
+
+ShowsRowsItem = _t.TypedDict('ShowsRowsItem', {
+    'cases': 'int',
+    'tries': 'int',
+    'from_7_to_9': 'float',
+    'from_6_to_8': 'float',
+})
+
+
+Shows = _t.TypedDict('Shows', {
+    'rows': 'list[ShowsRowsItem]',
+    'sentences': 'list[str]',
+})
+
+
+DatasetSizes = _t.TypedDict('DatasetSizes', {
+    'all': '_NotRequired[PartSize]',
+    'held_out': '_NotRequired[PartSize]',
+    'rest': '_NotRequired[PartSize]',
 })
 
 
@@ -864,6 +900,7 @@ DatasetList = _t.TypedDict('DatasetList', {
 NewDataset = _t.TypedDict('NewDataset', {
     'name': 'str',
     'description': '_NotRequired[str]',
+    'held_out': '_NotRequired[Parts]',
 })
 
 
@@ -871,6 +908,7 @@ DatasetChange = _t.TypedDict('DatasetChange', {
     'version': 'int',
     'name': '_NotRequired[str]',
     'description': '_NotRequired[str]',
+    'held_out': '_NotRequired[Parts]',
 })
 
 
@@ -883,6 +921,7 @@ DatasetItem = _t.TypedDict('DatasetItem', {
     'from_trace': 'str',
     'from_span': 'str',
     'added_at': 'str',
+    'group': 'str',
 })
 
 
@@ -897,6 +936,7 @@ NewDatasetItem = _t.TypedDict('NewDatasetItem', {
     'input': 'dict[str, _t.Any] | list[_t.Any] | str',
     'expected': '_NotRequired[dict[str, _t.Any] | list[_t.Any] | str]',
     'meta': '_NotRequired[dict[str, _t.Any]]',
+    'group': '_NotRequired[str]',
 })
 
 
@@ -926,6 +966,7 @@ SpansAdded = _t.TypedDict('SpansAdded', {
 Judge = _t.TypedDict('Judge', {
     'id': 'str',
     'name': 'str',
+    'problem': 'str | None',
     'model_name': 'str',
     'instruction': 'str',
     'config': 'str',
@@ -991,6 +1032,21 @@ Target = _t.TypedDict('Target', {
     'model': '_NotRequired[str]',
     'provider': '_NotRequired[str]',
     'prompt': '_NotRequired[TargetPrompt]',
+    'system': '_NotRequired[TargetSystem]',
+    'system_sha256': '_NotRequired[str]',
+    'keep_tools': '_NotRequired[bool]',
+    'all_items': '_NotRequired[bool]',
+})
+
+
+TargetSystem = _t.TypedDict('TargetSystem', {
+    'text': 'str',
+})
+
+
+Skipped = _t.TypedDict('Skipped', {
+    'items': 'int',
+    'reason': "_t.Literal['longer_chat']",
 })
 
 
@@ -1013,6 +1069,10 @@ Experiment = _t.TypedDict('Experiment', {
     'total': 'int',
     'done': 'int',
     'failed': 'int',
+    'skipped': '_NotRequired[Skipped]',
+    'parts': '_NotRequired[Parts]',
+    'held_out': 'bool',
+    'left_out': 'int',
     'made_by': 'str',
     'created_at': 'str',
     'rows': '_NotRequired[list[ExperimentRow]]',
@@ -1044,6 +1104,7 @@ NewExperiment = _t.TypedDict('NewExperiment', {
     'target': 'Target',
     'settings': '_NotRequired[CallSettings]',
     'judges': '_NotRequired[list[str]]',
+    'parts': '_NotRequired[Parts]',
 })
 
 
@@ -1068,6 +1129,30 @@ ExperimentsCompared = _t.TypedDict('ExperimentsCompared', {
     'experiments': 'list[ExperimentSide]',
     'differ': 'list[ExperimentDiffers]',
     'truncated': '_NotRequired[bool]',
+    'result': '_NotRequired[ComparisonResult]',
+    'before': '_NotRequired[ComparisonSide]',
+    'after': '_NotRequired[ComparisonSide]',
+})
+
+
+ComparisonSide = _t.TypedDict('ComparisonSide', {
+    'experiments': 'list[str]',
+    'answer_chars': 'float',
+    'credits': 'int',
+})
+
+
+ComparisonResult = _t.TypedDict('ComparisonResult', {
+    'result': "_t.Literal['better', 'worse', 'not_shown', 'too_few']",
+    'bar': 'int',
+    'source': "_t.Literal['judge_unchecked', 'check']",
+    'cases': 'int',
+    'higher': 'int',
+    'lower': 'int',
+    'same': 'int',
+    'left_out': 'int',
+    'one_in': 'int',
+    'sentences': 'list[str]',
 })
 
 
@@ -2449,7 +2534,7 @@ async def deleteDataset_async(http: _http.AsyncHttp, *, id: str) -> None:
 
 
 def changeDataset(http: _http.Http, *, id: str, body: DatasetChange) -> Dataset:
-    'A change of a dataset (saga.evals.write)\n\nA field that is left out or null stays as it is.'
+    'A change of a dataset (saga.evals.write)\n\nA field that is left out or null stays as it is. The held-out part is named once: after that 409 held_out_fixed. While any experiment, also one removed since 0.7, took items that can be in the part, 409 held_out_seen; make a new dataset then.'
     _body = _http.Hidden(body)
     del body
     _result: Dataset = http.request('PATCH', '/saga/v1/datasets/' + _segment(id), answer='json', json=_body)
@@ -2457,37 +2542,45 @@ def changeDataset(http: _http.Http, *, id: str, body: DatasetChange) -> Dataset:
 
 
 async def changeDataset_async(http: _http.AsyncHttp, *, id: str, body: DatasetChange) -> Dataset:
-    'A change of a dataset (saga.evals.write)\n\nA field that is left out or null stays as it is.'
+    'A change of a dataset (saga.evals.write)\n\nA field that is left out or null stays as it is. The held-out part is named once: after that 409 held_out_fixed. While any experiment, also one removed since 0.7, took items that can be in the part, 409 held_out_seen; make a new dataset then.'
     _body = _http.Hidden(body)
     del body
     _result: Dataset = await http.request('PATCH', '/saga/v1/datasets/' + _segment(id), answer='json', json=_body)
     return _result
 
 
-def listDatasetItems(http: _http.Http, *, id: str, version: int | None = None, cursor: str | None = None, limit: int | None = None) -> DatasetItemList:
+def listDatasetItems(http: _http.Http, *, id: str, version: int | None = None, of: int | None = None, take: str | None = None, cursor: str | None = None, limit: int | None = None) -> DatasetItemList:
     'The items of a version (saga.content.read)\n\nA page can hold fewer items than its limit when they are large.'
     _query: dict[str, _t.Any] = _http.Masked()
     if version is not None:
         _query['version'] = version
+    if of is not None:
+        _query['of'] = of
+    if take is not None:
+        _query['take'] = take
     if cursor is not None:
         _query['cursor'] = cursor
     if limit is not None:
         _query['limit'] = limit
-    del version, cursor, limit
+    del version, of, take, cursor, limit
     _result: DatasetItemList = http.request('GET', '/saga/v1/datasets/' + _segment(id) + '/items', answer='json', query=_query)
     return _result
 
 
-async def listDatasetItems_async(http: _http.AsyncHttp, *, id: str, version: int | None = None, cursor: str | None = None, limit: int | None = None) -> DatasetItemList:
+async def listDatasetItems_async(http: _http.AsyncHttp, *, id: str, version: int | None = None, of: int | None = None, take: str | None = None, cursor: str | None = None, limit: int | None = None) -> DatasetItemList:
     'The items of a version (saga.content.read)\n\nA page can hold fewer items than its limit when they are large.'
     _query: dict[str, _t.Any] = _http.Masked()
     if version is not None:
         _query['version'] = version
+    if of is not None:
+        _query['of'] = of
+    if take is not None:
+        _query['take'] = take
     if cursor is not None:
         _query['cursor'] = cursor
     if limit is not None:
         _query['limit'] = limit
-    del version, cursor, limit
+    del version, of, take, cursor, limit
     _result: DatasetItemList = await http.request('GET', '/saga/v1/datasets/' + _segment(id) + '/items', answer='json', query=_query)
     return _result
 
@@ -2519,7 +2612,7 @@ async def deleteDatasetItem_async(http: _http.AsyncHttp, *, id: str, item: str) 
 
 
 def createDatasetItemsFromTrace(http: _http.Http, *, id: str, body: FromTraces) -> SpansAdded:
-    'Adds the calls that a filter selects (saga.evals.write, saga.traces.read and saga.content.read)\n\nThe last 24 hours when the filter names no range. A call that is an item already is not added again.'
+    'Adds the calls that a filter selects (saga.evals.write, saga.traces.read and saga.content.read)\n\nThe last 24 hours when the filter names no range. A call that is an item already is not added again, and a call of an experiment or a judge is never added.'
     _body = _http.Hidden(body)
     del body
     _result: SpansAdded = http.request('POST', '/saga/v1/datasets/' + _segment(id) + '/items/from-traces', answer='json', json=_body)
@@ -2527,7 +2620,7 @@ def createDatasetItemsFromTrace(http: _http.Http, *, id: str, body: FromTraces) 
 
 
 async def createDatasetItemsFromTrace_async(http: _http.AsyncHttp, *, id: str, body: FromTraces) -> SpansAdded:
-    'Adds the calls that a filter selects (saga.evals.write, saga.traces.read and saga.content.read)\n\nThe last 24 hours when the filter names no range. A call that is an item already is not added again.'
+    'Adds the calls that a filter selects (saga.evals.write, saga.traces.read and saga.content.read)\n\nThe last 24 hours when the filter names no range. A call that is an item already is not added again, and a call of an experiment or a judge is never added.'
     _body = _http.Hidden(body)
     del body
     _result: SpansAdded = await http.request('POST', '/saga/v1/datasets/' + _segment(id) + '/items/from-traces', answer='json', json=_body)
@@ -2649,7 +2742,7 @@ async def changeJudge_async(http: _http.AsyncHttp, *, id: str, body: JudgeChange
 
 
 def tryJudge(http: _http.Http, *, id: str, body: OneSpan) -> Verdict:
-    'The score that a judge would give a span; it is not stored (saga.evals.write and saga.content.read)\n\n429 rate_limited over 30 requests a minute.'
+    'The score that a judge would give a span; it is not stored (saga.evals.write and saga.content.read)\n\n429 rate_limited over 30 requests a minute. 502 upstream_error with the reason unreadable when the answer of the model was not one complete JSON object with a value; help then says what can be done.'
     _body = _http.Hidden(body)
     del body
     _result: Verdict = http.request('POST', '/saga/v1/judges/' + _segment(id) + '/try', answer='json', json=_body)
@@ -2657,39 +2750,43 @@ def tryJudge(http: _http.Http, *, id: str, body: OneSpan) -> Verdict:
 
 
 async def tryJudge_async(http: _http.AsyncHttp, *, id: str, body: OneSpan) -> Verdict:
-    'The score that a judge would give a span; it is not stored (saga.evals.write and saga.content.read)\n\n429 rate_limited over 30 requests a minute.'
+    'The score that a judge would give a span; it is not stored (saga.evals.write and saga.content.read)\n\n429 rate_limited over 30 requests a minute. 502 upstream_error with the reason unreadable when the answer of the model was not one complete JSON object with a value; help then says what can be done.'
     _body = _http.Hidden(body)
     del body
     _result: Verdict = await http.request('POST', '/saga/v1/judges/' + _segment(id) + '/try', answer='json', json=_body)
     return _result
 
 
-def listExperiments(http: _http.Http, *, cursor: str | None = None, limit: int | None = None) -> ExperimentList:
+def listExperiments(http: _http.Http, *, name: str | None = None, cursor: str | None = None, limit: int | None = None) -> ExperimentList:
     'The experiments, the newest first (saga.config.read)'
     _query: dict[str, _t.Any] = _http.Masked()
+    if name is not None:
+        _query['name'] = name
     if cursor is not None:
         _query['cursor'] = cursor
     if limit is not None:
         _query['limit'] = limit
-    del cursor, limit
+    del name, cursor, limit
     _result: ExperimentList = http.request('GET', '/saga/v1/experiments', answer='json', query=_query)
     return _result
 
 
-async def listExperiments_async(http: _http.AsyncHttp, *, cursor: str | None = None, limit: int | None = None) -> ExperimentList:
+async def listExperiments_async(http: _http.AsyncHttp, *, name: str | None = None, cursor: str | None = None, limit: int | None = None) -> ExperimentList:
     'The experiments, the newest first (saga.config.read)'
     _query: dict[str, _t.Any] = _http.Masked()
+    if name is not None:
+        _query['name'] = name
     if cursor is not None:
         _query['cursor'] = cursor
     if limit is not None:
         _query['limit'] = limit
-    del cursor, limit
+    del name, cursor, limit
     _result: ExperimentList = await http.request('GET', '/saga/v1/experiments', answer='json', query=_query)
     return _result
 
 
 def createExperiment(http: _http.Http, *, body: NewExperiment) -> Experiment:
-    'A new experiment on the present version of a dataset (saga.evals.write)'
+    'A new experiment on the present version of a dataset (saga.evals.write)\n\nCalls the target once for each item. No answer comes from a cache. With target.system each call has this text as its only system message, and an item whose chat is longer than one question is left out and counted in skipped. The answer has the digest of the text and not the text. In a dataset with a held-out part an experiment takes exactly that part or nothing of it, else 409 held_out_mixed; without parts it takes the rest and says in left_out how many items it left. 503 groups_not_ready while items from before the groups have none.'
     _body = _http.Hidden(body)
     del body
     _result: Experiment = http.request('POST', '/saga/v1/experiments', answer='json', json=_body)
@@ -2697,33 +2794,55 @@ def createExperiment(http: _http.Http, *, body: NewExperiment) -> Experiment:
 
 
 async def createExperiment_async(http: _http.AsyncHttp, *, body: NewExperiment) -> Experiment:
-    'A new experiment on the present version of a dataset (saga.evals.write)'
+    'A new experiment on the present version of a dataset (saga.evals.write)\n\nCalls the target once for each item. No answer comes from a cache. With target.system each call has this text as its only system message, and an item whose chat is longer than one question is left out and counted in skipped. The answer has the digest of the text and not the text. In a dataset with a held-out part an experiment takes exactly that part or nothing of it, else 409 held_out_mixed; without parts it takes the rest and says in left_out how many items it left. 503 groups_not_ready while items from before the groups have none.'
     _body = _http.Hidden(body)
     del body
     _result: Experiment = await http.request('POST', '/saga/v1/experiments', answer='json', json=_body)
     return _result
 
 
-def getExperimentsCompare(http: _http.Http, *, ids: str) -> ExperimentsCompared:
-    'Experiments side by side (saga.config.read and saga.traces.read)\n\n2 to 5 ids with a comma between them. At most 500 items that differ.'
+def getExperimentsCompare(http: _http.Http, *, ids: str | None = None, before: str | None = None, after: str | None = None, score: str | None = None, better: _t.Literal['higher', 'lower'] | None = None, by: str | None = None) -> ExperimentsCompared:
+    'Experiments side by side (saga.config.read and saga.traces.read)\n\nEither ids, 2 to 5 with a comma between them, or before and after, 1 to 5 each: the tries of the first version and those of the second. At most 500 items that differ. With before, after, score and better the answer also has a result: whether the difference can be chance, by an exact test on the cases, in a word and in sentences. A case is a group of items. All experiments must be finished and differ in their target alone, else 400 not_comparable with the field. Only scores that a judge of the experiments gave count. A case where one side gave no answer counts as the worst score for that side.'
     _query: dict[str, _t.Any] = _http.Masked()
-    _query['ids'] = ids
-    del ids
+    if ids is not None:
+        _query['ids'] = ids
+    if before is not None:
+        _query['before'] = before
+    if after is not None:
+        _query['after'] = after
+    if score is not None:
+        _query['score'] = score
+    if better is not None:
+        _query['better'] = better
+    if by is not None:
+        _query['by'] = by
+    del ids, before, after, score, better, by
     _result: ExperimentsCompared = http.request('GET', '/saga/v1/experiments/compare', answer='json', query=_query)
     return _result
 
 
-async def getExperimentsCompare_async(http: _http.AsyncHttp, *, ids: str) -> ExperimentsCompared:
-    'Experiments side by side (saga.config.read and saga.traces.read)\n\n2 to 5 ids with a comma between them. At most 500 items that differ.'
+async def getExperimentsCompare_async(http: _http.AsyncHttp, *, ids: str | None = None, before: str | None = None, after: str | None = None, score: str | None = None, better: _t.Literal['higher', 'lower'] | None = None, by: str | None = None) -> ExperimentsCompared:
+    'Experiments side by side (saga.config.read and saga.traces.read)\n\nEither ids, 2 to 5 with a comma between them, or before and after, 1 to 5 each: the tries of the first version and those of the second. At most 500 items that differ. With before, after, score and better the answer also has a result: whether the difference can be chance, by an exact test on the cases, in a word and in sentences. A case is a group of items. All experiments must be finished and differ in their target alone, else 400 not_comparable with the field. Only scores that a judge of the experiments gave count. A case where one side gave no answer counts as the worst score for that side.'
     _query: dict[str, _t.Any] = _http.Masked()
-    _query['ids'] = ids
-    del ids
+    if ids is not None:
+        _query['ids'] = ids
+    if before is not None:
+        _query['before'] = before
+    if after is not None:
+        _query['after'] = after
+    if score is not None:
+        _query['score'] = score
+    if better is not None:
+        _query['better'] = better
+    if by is not None:
+        _query['by'] = by
+    del ids, before, after, score, better, by
     _result: ExperimentsCompared = await http.request('GET', '/saga/v1/experiments/compare', answer='json', query=_query)
     return _result
 
 
 def getExperiment(http: _http.Http, *, id: str, rows: _t.Literal['1'] | None = None, cursor: str | None = None, limit: int | None = None) -> Experiment:
-    'One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read'
+    'One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read\n\nThe text of target.system is in the answer only for a caller who holds saga.content.read. Everybody else gets target.system_sha256.'
     _query: dict[str, _t.Any] = _http.Masked()
     if rows is not None:
         _query['rows'] = rows
@@ -2737,7 +2856,7 @@ def getExperiment(http: _http.Http, *, id: str, rows: _t.Literal['1'] | None = N
 
 
 async def getExperiment_async(http: _http.AsyncHttp, *, id: str, rows: _t.Literal['1'] | None = None, cursor: str | None = None, limit: int | None = None) -> Experiment:
-    'One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read'
+    'One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read\n\nThe text of target.system is in the answer only for a caller who holds saga.content.read. Everybody else gets target.system_sha256.'
     _query: dict[str, _t.Any] = _http.Masked()
     if rows is not None:
         _query['rows'] = rows
@@ -2773,12 +2892,12 @@ async def stopExperiment_async(http: _http.AsyncHttp, *, id: str) -> Experiment:
 
 
 def continueExperiment(http: _http.Http, *, id: str) -> Experiment:
-    'Lets an experiment go on; good rows stay (saga.evals.write)'
+    'Lets an experiment go on; good rows stay (saga.evals.write)\n\nFailed calls are made again. An item to which the model gave no answer is finished and is not asked again.'
     _result: Experiment = http.request('POST', '/saga/v1/experiments/' + _segment(id) + '/continue', answer='json')
     return _result
 
 
 async def continueExperiment_async(http: _http.AsyncHttp, *, id: str) -> Experiment:
-    'Lets an experiment go on; good rows stay (saga.evals.write)'
+    'Lets an experiment go on; good rows stay (saga.evals.write)\n\nFailed calls are made again. An item to which the model gave no answer is finished and is not asked again.'
     _result: Experiment = await http.request('POST', '/saga/v1/experiments/' + _segment(id) + '/continue', answer='json')
     return _result

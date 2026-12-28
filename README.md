@@ -13,10 +13,10 @@ Each client has two forms: `Odin`, and `AsyncOdin` for `asyncio`.
 
 ## Install
 
-You need Python 3.10 or later and the address of an Odin installation, version 0.6.1 or later for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it. [Install](https://odin.iraven.io/docs/install/) says how to install it. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on PyPI yet, so take it from the release:
+You need Python 3.10 or later and the address of an Odin installation, version 0.7.0 or later for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it. [Install](https://odin.iraven.io/docs/install/) says how to install it. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on PyPI yet, so take it from the release:
 
 ```sh
-pip install https://github.com/iRavenIO/odin-python/releases/download/0.6.1/iraven_odin-0.6.1-py3-none-any.whl
+pip install https://github.com/iRavenIO/odin-python/releases/download/0.7.0/iraven_odin-0.7.0-py3-none-any.whl
 ```
 
 A version of the library has the number of the Odin release whose routes it knows. Below 1.0 a new version may change names, so pin an exact one.
@@ -273,7 +273,7 @@ The tests make certificates with the program `openssl`, and use its server for a
 
 `src/iraven_odin/raw` is generated; nobody edits it. `api/names.json` names the operations whose description has no `operationId` yet.
 
-GitHub runs the types and the tests for each pull request. A tag such as `0.6.1` runs them again and makes the release.
+GitHub runs the types and the tests for each pull request. A tag such as `0.7.0` runs them again and makes the release.
 
 A change is welcome as a pull request with a test that fails without it. Report a security problem in private, under Security, Report a vulnerability.
 

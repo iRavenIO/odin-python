@@ -83,10 +83,11 @@ TransactionClient = _t.TypedDict('TransactionClient', {
 
 Transaction = _t.TypedDict('Transaction', {
     'scopes': 'list[str]',
+    'scope_texts': '_NotRequired[dict[str, str]]',
     'transaction': 'str',
     'mode': "_t.Literal['oidc', 'direct']",
     'transaction_secret': '_NotRequired[str]',
-    'state': "_t.Literal['first_factor', 'second_factor', 'verify_email', 'consent', 'ready']",
+    'state': "_t.Literal['first_factor', 'second_factor', 'new_password', 'verify_email', 'consent', 'ready']",
     'ways': 'TransactionWays',
     'client': 'TransactionClient',
     'registration': "_t.Literal['closed', 'invite', 'open']",
@@ -111,6 +112,7 @@ UserListed = _t.TypedDict('UserListed', {
 
 UserSignIn = _t.TypedDict('UserSignIn', {
     'password': 'bool',
+    'password_given': 'bool',
     'passkeys': 'int',
     'providers': 'list[str]',
     'totp': 'bool',
@@ -160,11 +162,29 @@ Client = _t.TypedDict('Client', {
 })
 
 
+KeyScope = _t.TypedDict('KeyScope', {
+    'scope': 'str',
+    'roles': 'list[str]',
+    'strong': 'bool',
+    'source': "_t.Literal['code', 'file']",
+})
+
+
+KeyClient = _t.TypedDict('KeyClient', {
+    'id': 'str',
+    'name': 'str',
+    'created_by': 'str',
+    'created_at': 'str',
+    'live_keys': 'int',
+})
+
+
 Key = _t.TypedDict('Key', {
     'id': 'str',
     'name': 'str',
     'hint': 'str',
     'owner_user': 'str | None',
+    'client': 'str | None',
     'scopes': 'list[str]',
     'expires_at': 'str | None',
     'created_by': 'str',
@@ -418,6 +438,7 @@ ListKeysAnswerKeysItem = _t.TypedDict('ListKeysAnswerKeysItem', {
     'name': '_NotRequired[str]',
     'hint': '_NotRequired[str]',
     'owner_user': '_NotRequired[str | None]',
+    'client': '_NotRequired[str | None]',
     'scopes': '_NotRequired[list[str]]',
     'expires_at': '_NotRequired[str | None]',
     'created_by': '_NotRequired[str]',
@@ -433,10 +454,17 @@ ListKeysAnswer = _t.TypedDict('ListKeysAnswer', {
 })
 
 
+CreateKeyBodyClient = _t.TypedDict('CreateKeyBodyClient', {
+    'id': '_NotRequired[str]',
+    'name': '_NotRequired[str]',
+})
+
+
 CreateKeyBody = _t.TypedDict('CreateKeyBody', {
     'name': 'str',
     'scopes': 'list[str]',
     'expires_at': '_NotRequired[str]',
+    'client': '_NotRequired[CreateKeyBodyClient]',
 })
 
 
@@ -445,6 +473,7 @@ CreateKeyAnswer = _t.TypedDict('CreateKeyAnswer', {
     'name': '_NotRequired[str]',
     'hint': '_NotRequired[str]',
     'owner_user': '_NotRequired[str | None]',
+    'client': '_NotRequired[str | None]',
     'scopes': '_NotRequired[list[str]]',
     'expires_at': '_NotRequired[str | None]',
     'created_by': '_NotRequired[str]',
@@ -455,11 +484,22 @@ CreateKeyAnswer = _t.TypedDict('CreateKeyAnswer', {
 })
 
 
+ListKeyScopesAnswer = _t.TypedDict('ListKeyScopesAnswer', {
+    'scopes': 'list[KeyScope]',
+})
+
+
+ListKeyClientsAnswer = _t.TypedDict('ListKeyClientsAnswer', {
+    'key_clients': 'list[KeyClient]',
+})
+
+
 GetKeyAnswer = _t.TypedDict('GetKeyAnswer', {
     'id': '_NotRequired[str]',
     'name': '_NotRequired[str]',
     'hint': '_NotRequired[str]',
     'owner_user': '_NotRequired[str | None]',
+    'client': '_NotRequired[str | None]',
     'scopes': '_NotRequired[list[str]]',
     'expires_at': '_NotRequired[str | None]',
     'created_by': '_NotRequired[str]',
@@ -504,6 +544,13 @@ PassSecondFactorBody = _t.TypedDict('PassSecondFactorBody', {
 })
 
 
+ChooseNewPasswordBody = _t.TypedDict('ChooseNewPasswordBody', {
+    'transaction': 'str',
+    'transaction_secret': '_NotRequired[str]',
+    'password': 'str',
+})
+
+
 ListPasskeysAnswer = _t.TypedDict('ListPasskeysAnswer', {
     'passkeys': '_NotRequired[list[dict[str, _t.Any]]]',
 })
@@ -521,6 +568,18 @@ PasskeyCreationOptionsBody = _t.TypedDict('PasskeyCreationOptionsBody', {
 
 
 RemovePasskeyBody = _t.TypedDict('RemovePasskeyBody', {
+    'code': '_NotRequired[str]',
+})
+
+
+ShowProofAnswer = _t.TypedDict('ShowProofAnswer', {
+    'proven_at': '_NotRequired[str | None]',
+    'ways': "_NotRequired[list[_t.Literal['password', 'code', 'passkey', 'email_code', 'link_by_mail', 'link_by_command']]]",
+})
+
+
+ProveBody = _t.TypedDict('ProveBody', {
+    'password': '_NotRequired[str]',
     'code': '_NotRequired[str]',
 })
 
@@ -762,6 +821,7 @@ ListOwnKeysAnswerKeysItem = _t.TypedDict('ListOwnKeysAnswerKeysItem', {
     'name': '_NotRequired[str]',
     'hint': '_NotRequired[str]',
     'owner_user': '_NotRequired[str | None]',
+    'client': '_NotRequired[str | None]',
     'scopes': '_NotRequired[list[str]]',
     'expires_at': '_NotRequired[str | None]',
     'created_by': '_NotRequired[str]',
@@ -790,6 +850,7 @@ CreateOwnKeyAnswer = _t.TypedDict('CreateOwnKeyAnswer', {
     'name': '_NotRequired[str]',
     'hint': '_NotRequired[str]',
     'owner_user': '_NotRequired[str | None]',
+    'client': '_NotRequired[str | None]',
     'scopes': '_NotRequired[list[str]]',
     'expires_at': '_NotRequired[str | None]',
     'created_by': '_NotRequired[str]',
@@ -930,7 +991,7 @@ AddClientBody = _t.TypedDict('AddClientBody', {
     'allowed_origins': '_NotRequired[list[str]]',
     'direct_signin': '_NotRequired[bool]',
     'own_app': '_NotRequired[bool]',
-    'scopes': "_NotRequired[list[_t.Literal['openid', 'email', 'profile', 'offline_access', 'huginn.call', 'muninn.user']]]",
+    'scopes': '_NotRequired[list[str]]',
 })
 
 
@@ -944,7 +1005,7 @@ ChangeClientBody = _t.TypedDict('ChangeClientBody', {
     'allowed_origins': '_NotRequired[list[str]]',
     'direct_signin': '_NotRequired[bool]',
     'own_app': '_NotRequired[bool]',
-    'scopes': "_NotRequired[list[_t.Literal['openid', 'email', 'profile', 'offline_access', 'huginn.call', 'muninn.user']]]",
+    'scopes': '_NotRequired[list[str]]',
 })
 
 
@@ -1399,7 +1460,7 @@ async def listKeys_async(http: _http.AsyncHttp, *, owner: _t.Literal['installati
 
 
 def createKey(http: _http.Http, *, body: CreateKeyBody) -> CreateKeyAnswer:
-    'Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for.'
+    'Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for. brokkr.offer needs act_for_user beside it.'
     _body = _http.Hidden(body)
     del body
     _result: CreateKeyAnswer = http.request('POST', '/heimdall/v1/keys', answer='json', json=_body)
@@ -1407,11 +1468,45 @@ def createKey(http: _http.Http, *, body: CreateKeyBody) -> CreateKeyAnswer:
 
 
 async def createKey_async(http: _http.AsyncHttp, *, body: CreateKeyBody) -> CreateKeyAnswer:
-    'Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for.'
+    'Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for. brokkr.offer needs act_for_user beside it.'
     _body = _http.Hidden(body)
     del body
     _result: CreateKeyAnswer = await http.request('POST', '/heimdall/v1/keys', answer='json', json=_body)
     return _result
+
+
+def listKeyScopes(http: _http.Http) -> ListKeyScopesAnswer:
+    'Every scope a key of the installation may hold, by name, with the roles that may give it. A signed-in member with heimdall.keys.read.'
+    _result: ListKeyScopesAnswer = http.request('GET', '/heimdall/v1/key-scopes', answer='json')
+    return _result
+
+
+async def listKeyScopes_async(http: _http.AsyncHttp) -> ListKeyScopesAnswer:
+    'Every scope a key of the installation may hold, by name, with the roles that may give it. A signed-in member with heimdall.keys.read.'
+    _result: ListKeyScopesAnswer = await http.request('GET', '/heimdall/v1/key-scopes', answer='json')
+    return _result
+
+
+def listKeyClients(http: _http.Http) -> ListKeyClientsAnswer:
+    'What installation keys belong to, by name, each with the number of its keys that work. These are no clients that sign people in. A signed-in member with heimdall.keys.read.'
+    _result: ListKeyClientsAnswer = http.request('GET', '/heimdall/v1/key-clients', answer='json')
+    return _result
+
+
+async def listKeyClients_async(http: _http.AsyncHttp) -> ListKeyClientsAnswer:
+    'What installation keys belong to, by name, each with the number of its keys that work. These are no clients that sign people in. A signed-in member with heimdall.keys.read.'
+    _result: ListKeyClientsAnswer = await http.request('GET', '/heimdall/v1/key-clients', answer='json')
+    return _result
+
+
+def removeKeyClient(http: _http.Http, *, id: str) -> None:
+    'Remove a key client that has no key that works. Its id is never used again. An owner or an administrator.'
+    http.request('DELETE', '/heimdall/v1/key-clients/' + _segment(id), answer='none')
+
+
+async def removeKeyClient_async(http: _http.AsyncHttp, *, id: str) -> None:
+    'Remove a key client that has no key that works. Its id is never used again. An owner or an administrator.'
+    await http.request('DELETE', '/heimdall/v1/key-clients/' + _segment(id), answer='none')
 
 
 def getKey(http: _http.Http, *, id: str) -> GetKeyAnswer:
@@ -1514,6 +1609,22 @@ async def passSecondFactor_async(http: _http.AsyncHttp, *, body: PassSecondFacto
     return _result
 
 
+def chooseNewPassword(http: _http.Http, *, body: ChooseNewPasswordBody) -> Transaction:
+    'Choose a password in place of one that somebody else set, and go on with the sign-in.\n\nA refused password is 400 with the details field, min, max and reason: password_rules, or same_password for the one that was given.'
+    _body = _http.Hidden(body)
+    del body
+    _result: Transaction = http.request('POST', '/heimdall/v1/signin/new-password', answer='json', json=_body)
+    return _result
+
+
+async def chooseNewPassword_async(http: _http.AsyncHttp, *, body: ChooseNewPasswordBody) -> Transaction:
+    'Choose a password in place of one that somebody else set, and go on with the sign-in.\n\nA refused password is 400 with the details field, min, max and reason: password_rules, or same_password for the one that was given.'
+    _body = _http.Hidden(body)
+    del body
+    _result: Transaction = await http.request('POST', '/heimdall/v1/signin/new-password', answer='json', json=_body)
+    return _result
+
+
 def listPasskeys(http: _http.Http) -> ListPasskeysAnswer:
     "The signed-in user's passkeys."
     _result: ListPasskeysAnswer = http.request('GET', '/heimdall/v1/me/passkeys', answer='json')
@@ -1570,6 +1681,32 @@ async def removePasskey_async(http: _http.AsyncHttp, *, id: str, body: RemovePas
     _body = _http.Hidden(body)
     del body
     await http.request('DELETE', '/heimdall/v1/me/passkeys/' + _segment(id), answer='none', json=_body)
+
+
+def showProof(http: _http.Http) -> ShowProofAnswer:
+    'When the person last proved who they are, and what they can prove it with again.'
+    _result: ShowProofAnswer = http.request('GET', '/heimdall/v1/me/proof', answer='json')
+    return _result
+
+
+async def showProof_async(http: _http.AsyncHttp) -> ShowProofAnswer:
+    'When the person last proved who they are, and what they can prove it with again.'
+    _result: ShowProofAnswer = await http.request('GET', '/heimdall/v1/me/proof', answer='json')
+    return _result
+
+
+def prove(http: _http.Http, *, body: ProveBody) -> None:
+    'The signed-in person proves again who they are, with one of the two; with the code or a recovery code where the account has one. It begins no session.'
+    _body = _http.Hidden(body)
+    del body
+    http.request('POST', '/heimdall/v1/me/proof', answer='none', json=_body)
+
+
+async def prove_async(http: _http.AsyncHttp, *, body: ProveBody) -> None:
+    'The signed-in person proves again who they are, with one of the two; with the code or a recovery code where the account has one. It begins no session.'
+    _body = _http.Hidden(body)
+    del body
+    await http.request('POST', '/heimdall/v1/me/proof', answer='none', json=_body)
 
 
 def newTOTP(http: _http.Http) -> NewTOTPAnswer:
@@ -1915,7 +2052,7 @@ async def listUsers_async(http: _http.AsyncHttp, *, q: str | None = None, status
 
 
 def addUser(http: _http.Http, *, body: AddUserBody) -> User:
-    'Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write.'
+    'Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.'
     _body = _http.Hidden(body)
     del body
     _result: User = http.request('POST', '/heimdall/v1/users', answer='json', json=_body)
@@ -1923,7 +2060,7 @@ def addUser(http: _http.Http, *, body: AddUserBody) -> User:
 
 
 async def addUser_async(http: _http.AsyncHttp, *, body: AddUserBody) -> User:
-    'Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write.'
+    'Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.'
     _body = _http.Hidden(body)
     del body
     _result: User = await http.request('POST', '/heimdall/v1/users', answer='json', json=_body)
@@ -1957,7 +2094,7 @@ async def removeUser_async(http: _http.AsyncHttp, *, id: str, body: RemoveUserBo
 
 
 def changeUser(http: _http.Http, *, id: str, body: ChangeUserBody) -> User:
-    'Change a user over a version. Suspending ends every sign-in and stops the keys.'
+    'Change a user over a version. Suspending ends every sign-in and stops the keys. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.'
     _body = _http.Hidden(body)
     del body
     _result: User = http.request('PATCH', '/heimdall/v1/users/' + _segment(id), answer='json', json=_body)
@@ -1965,7 +2102,7 @@ def changeUser(http: _http.Http, *, id: str, body: ChangeUserBody) -> User:
 
 
 async def changeUser_async(http: _http.AsyncHttp, *, id: str, body: ChangeUserBody) -> User:
-    'Change a user over a version. Suspending ends every sign-in and stops the keys.'
+    'Change a user over a version. Suspending ends every sign-in and stops the keys. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it.'
     _body = _http.Hidden(body)
     del body
     _result: User = await http.request('PATCH', '/heimdall/v1/users/' + _segment(id), answer='json', json=_body)
